@@ -1,11 +1,9 @@
-export type Role = 'admin' | 'kid';
-
 export interface Contact {
   id: string;
   name: string;
   photoUrl: string;
   color: string;
-  role: Role;
+  role: 'admin' | 'family' | 'friend';
 }
 
 export interface VideoMessage {
@@ -13,24 +11,20 @@ export interface VideoMessage {
   senderId: string;
   recipientId: string;
   videoUrl: string;
-  thumbnailUrl?: string;
   duration: number;
-  size: number;
-  createdAt: string;
+  fileSize: number;
+  status: 'sent' | 'viewed';
   viewedAt?: string;
-  status: 'uploading' | 'sent' | 'viewed';
+  createdAt: string;
 }
 
-export interface DailyQuota {
-  userId: string;
-  date: string;
-  messagesSent: number;
-  totalSize: number;
-}
-
-export interface User {
-  id: string;
-  name: string;
-  role: Role;
-  isPremium: boolean;
+// Pour les erreurs import.meta.env
+interface ImportMeta {
+  readonly env: {
+    readonly VITE_USE_MOCK?: string;
+    readonly VITE_SUPABASE_URL?: string;
+    readonly VITE_SUPABASE_ANON_KEY?: string;
+    readonly VITE_API_URL?: string;
+    readonly MODE?: string;
+  };
 }

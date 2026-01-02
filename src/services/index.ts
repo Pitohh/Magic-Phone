@@ -1,8 +1,8 @@
 import { MockService } from './mock';
-import { SupabaseService } from './supabase';
+import { ApiService } from './api';
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+// IMPORTANT : false pour utiliser PostgreSQL via l'API
+const USE_MOCK = false;
 
-export const API = USE_MOCK ? MockService : SupabaseService;
-
-console.log(`🔧 Backend: ${USE_MOCK ? 'Mock' : 'Supabase'}`);
+export const api = USE_MOCK ? MockService : ApiService;
+export default api;

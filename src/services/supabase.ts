@@ -1,103 +1,104 @@
 import { createClient } from '@supabase/supabase-js';
-import { Contact, VideoMessage } from '@/types';
+import type { Contact, VideoMessage } from '@/types';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://placeholder.supabase.co';
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'placeholder';
+// Configuration sécurisée
+const getEnv = (key: string, defaultValue: string = ''): string => {
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    const value = (import.meta.env as any)[key];
+    return value || defaultValue;
+  }
+  return defaultValue;
+};
+
+const supabaseUrl = getEnv('VITE_SUPABASE_URL', 'https://placeholder.supabase.co');
+const supabaseKey = getEnv('VITE_SUPABASE_ANON_KEY', 'placeholder');
 
 export const supabase = createClient(supabaseUrl, supabaseKey);
 
 export const SupabaseService = {
-  // Contacts
-  async getContacts(childId: string): Promise<Contact[]> {
+  async getContacts(): Promise<Contact[]> {
     const { data, error } = await supabase
       .from('contacts')
       .select('*')
-      .eq('child_id', childId);
-    
+      .order('name');
+
     if (error) throw error;
     return data || [];
   },
 
-  // Upload vidéo
-  async uploadVideo(file: Blob, metadata: { senderId: string; recipientId: string }): Promise<string> {
-    const fileName = `${metadata.senderId}/${Date.now()}.webm`;
+  async uploadVideo(file: Blob): Promise<string> {
+    const fileName = `video-${Date.now()}-${Math.random().toString(36).substr(2, 9)}.webm`;
     
-    const { data, error } = await supabase.storage
+    const { data: uploadData, error: uploadError } = await supabase.storage
       .from('videos')
       .upload(fileName, file);
-    
-    if (error) throw error;
-    
+
+    if (uploadError) throw uploadError;
+
     const { data: urlData } = supabase.storage
       .from('videos')
       .getPublicUrl(fileName);
-    
+
     return urlData.publicUrl;
   },
 
-  // Créer message
   async createMessage(message: Omit<VideoMessage, 'id' | 'createdAt'>): Promise<VideoMessage> {
+    const newMessage = {
+      ...message,
+      created_at: new Date().toISOString(),
+    };
+
     const { data, error } = await supabase
       .from('messages')
-      .insert({
-        sender_id: message.senderId,
-        recipient_id: message.recipientId,
-        video_url: message.videoUrl,
-        duration: message.duration,
-        file_size: message.size,
-        status: message.status
-      })
+      .insert([newMessage])
       .select()
       .single();
-    
+
     if (error) throw error;
-    
+
     return {
       id: data.id,
       senderId: data.sender_id,
       recipientId: data.recipient_id,
       videoUrl: data.video_url,
       duration: data.duration,
-      size: data.file_size,
-      createdAt: data.created_at,
+      fileSize: data.file_size,
+      status: data.status,
       viewedAt: data.viewed_at,
-      status: data.status
+      createdAt: data.created_at,
     };
   },
 
-  // Messages reçus
-  async getMessages(userId: string): Promise<VideoMessage[]> {
+  async getMessages(): Promise<VideoMessage[]> {
     const { data, error } = await supabase
       .from('messages')
       .select('*')
-      .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
       .order('created_at', { ascending: false });
-    
+
     if (error) throw error;
-    
-    return (data || []).map(msg => ({
-      id: msg.id,
-      senderId: msg.sender_id,
-      recipientId: msg.recipient_id,
-      videoUrl: msg.video_url,
-      duration: msg.duration,
-      size: msg.file_size,
-      createdAt: msg.created_at,
-      viewedAt: msg.viewed_at,
-      status: msg.status
+
+    return (data || []).map((item) => ({
+      id: item.id,
+      senderId: item.sender_id,
+      recipientId: item.recipient_id,
+      videoUrl: item.video_url,
+      duration: item.duration,
+      fileSize: item.file_size,
+      status: item.status,
+      viewedAt: item.viewed_at,
+      createdAt: item.created_at,
     }));
   },
 
-  // Marquer comme vu
   async markAsViewed(messageId: string): Promise<void> {
     const { error } = await supabase
       .from('messages')
       .update({ 
-        status: 'viewed',
-        viewed_at: new Date().toISOString()
+        status: 'viewed', 
+        viewed_at: new Date().toISOString() 
       })
       .eq('id', messageId);
-    
+
     if (error) throw error;
-  }
+  },
 };

@@ -1,89 +1,107 @@
 import { create } from 'zustand';
-import { Contact, VideoMessage } from '@/types';
-import { API } from '@/services';
+import { api } from '@/services';
+import type { Contact, VideoMessage } from '@/types';
 
 interface AppState {
-  // Auth
-  currentUserId: string | null;
-  setCurrentUser: (id: string) => void;
-
-  // Contacts
-  contacts: Contact[];
-  isLoading: boolean;
-  fetchContacts: () => Promise<void>;
-
-  // Messages
+  // Données
   messages: VideoMessage[];
+  contacts: Contact[];
+  loading: boolean;
+  isLoading: boolean; // Pour la compatibilité avec les pages enfant
+  
+  // Actions
   fetchMessages: () => Promise<void>;
-  sendMessage: (blob: Blob, contactId: string, duration: number) => Promise<void>;
+  fetchContacts: () => Promise<void>;
+  createMessage: (message: Omit<VideoMessage, 'id' | 'createdAt'>) => Promise<void>;
+  sendMessage: (message: Omit<VideoMessage, 'id' | 'createdAt'>) => Promise<void>; // Alias pour createMessage
   markAsViewed: (messageId: string) => Promise<void>;
+  addContact: (contact: Omit<Contact, 'id'>) => void;
+  removeContact: (contactId: string) => void;
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
-  // Auth
-  currentUserId: 'child-1', // Hardcodé pour MVP
-  setCurrentUser: (id) => set({ currentUserId: id }),
-
-  // Contacts
+export const useAppStore = create<AppState>((set) => ({
+  // État initial
+  messages: [],
   contacts: [],
+  loading: false,
   isLoading: false,
-  
+
+  // Actions
+  fetchMessages: async () => {
+    set({ loading: true });
+    try {
+      const messages = await api.getMessages();
+      set({ messages, loading: false });
+    } catch (error) {
+      console.error('Erreur chargement messages:', error);
+      set({ loading: false });
+    }
+  },
+
   fetchContacts: async () => {
     set({ isLoading: true });
     try {
-      const contacts = await API.getContacts(get().currentUserId || 'child-1');
+      const contacts = await api.getContacts();
       set({ contacts, isLoading: false });
     } catch (error) {
-      console.error('Erreur fetch contacts:', error);
+      console.error('Erreur chargement contacts:', error);
       set({ isLoading: false });
     }
   },
 
-  // Messages
-  messages: [],
-  
-  fetchMessages: async () => {
+  createMessage: async (messageData) => {
     try {
-      const messages = await API.getMessages(get().currentUserId || 'child-1');
-      set({ messages });
+      const newMessage = await api.createMessage(messageData);
+      set((state) => ({
+        messages: [newMessage, ...state.messages],
+      }));
     } catch (error) {
-      console.error('Erreur fetch messages:', error);
+      console.error('Erreur création message:', error);
     }
   },
 
-  sendMessage: async (blob, contactId, duration) => {
+  sendMessage: async (messageData) => {
+    // Alias pour createMessage pour la compatibilité
     try {
-      const videoUrl = await API.uploadVideo(blob, {
-        senderId: get().currentUserId || 'child-1',
-        recipientId: contactId
-      });
-
-      await API.createMessage({
-        senderId: get().currentUserId || 'child-1',
-        recipientId: contactId,
-        videoUrl,
-        duration,
-        size: blob.size,
-        status: 'sent'
-      });
+      const newMessage = await api.createMessage(messageData);
+      set((state) => ({
+        messages: [newMessage, ...state.messages],
+      }));
     } catch (error) {
       console.error('Erreur envoi message:', error);
-      throw error;
     }
   },
 
   markAsViewed: async (messageId) => {
     try {
-      await API.markAsViewed(messageId);
-      set({
-        messages: get().messages.map(msg =>
+      await api.markAsViewed(messageId);
+      set((state) => ({
+        messages: state.messages.map((msg) =>
           msg.id === messageId
             ? { ...msg, status: 'viewed', viewedAt: new Date().toISOString() }
             : msg
-        )
-      });
+        ),
+      }));
     } catch (error) {
-      console.error('Erreur marquage vu:', error);
+      console.error('Erreur marquage message:', error);
     }
-  }
+  },
+
+  addContact: (newContact) => {
+    const contact: Contact = {
+      ...newContact,
+      id: `contact-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    };
+    set((state) => ({
+      contacts: [...state.contacts, contact],
+    }));
+    console.log('✅ Contact ajouté:', contact);
+  },
+
+  removeContact: (contactId) => {
+    set((state) => ({
+      contacts: state.contacts.filter(c => c.id !== contactId),
+    }));
+    console.log('🗑️ Contact supprimé:', contactId);
+  },
 }));

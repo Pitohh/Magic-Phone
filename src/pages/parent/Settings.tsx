@@ -31,12 +31,13 @@ export default function ParentSettings() {
     }
 
     if (editingContact) {
-      // TODO: Update contact in store
+      // Pour l'instant on ne peut que supprimer/ajouter
+      // TODO: Implémenter updateContact dans le store
       console.log('Update contact:', editingContact.id, formData);
     } else {
       addContact({
         name: formData.name,
-        photoUrl: formData.photoUrl || `https://ui-avatars.com/api/?name=${formData.name}&background=${formData.color.replace('#', '')}&color=fff`,
+        photoUrl: formData.photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.name)}&background=${formData.color.replace('#', '')}&color=fff`,
         color: formData.color,
         role: 'admin'
       });
@@ -123,7 +124,7 @@ export default function ParentSettings() {
                         className="w-24 h-24 rounded-full object-cover border-4"
                         style={{ borderColor: contact.color }}
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${contact.name}&background=${contact.color.replace('#', '')}&color=fff`;
+                          (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(contact.name)}&background=${contact.color.replace('#', '')}&color=fff`;
                         }}
                       />
                       <div

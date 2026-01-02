@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
 import { Settings, Play, CheckCircle, Clock, User } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { fr } from 'date-fns/locale';
 
 export default function ParentDashboard() {
   const { messages, contacts, fetchMessages, fetchContacts } = useAppStore();
@@ -30,10 +28,20 @@ export default function ParentDashboard() {
 
   const formatDate = (dateString: string) => {
     try {
-      return formatDistanceToNow(new Date(dateString), { 
-        addSuffix: true,
-        locale: fr 
-      });
+      const date = new Date(dateString);
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMs / 3600000);
+      const diffDays = Math.floor(diffMs / 86400000);
+
+      if (diffMins < 1) return 'À l\'instant';
+      if (diffMins < 60) return `Il y a ${diffMins} min`;
+      if (diffHours < 24) return `Il y a ${diffHours} h`;
+      if (diffDays === 1) return 'Hier';
+      if (diffDays < 7) return `Il y a ${diffDays} jours`;
+      
+      return date.toLocaleDateString('fr-FR');
     } catch {
       return 'Date inconnue';
     }
@@ -175,7 +183,7 @@ export default function ParentDashboard() {
                     </div>
                   </div>
 
-                  {/* Progress Bar for view status */}
+                  {/* Progress Bar */}
                   <div className="mt-4">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-text text-sm">Progression</span>
